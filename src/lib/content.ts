@@ -97,7 +97,7 @@ export const presets: EditingPreset[] = [
     previewSrc: "/video/smokylens-transition.mp4",
     resolution: "1920×1080",
     description:
-      "Filmic LUTs, contrast curves, and finishing looks tailored for commercial promos, SaaS films, and social reels.",
+      "Smokylens Transition made for Premiere Pro",
     tags: ["Color Grading", "DaVinci Resolve", "LUTs"],
   },
 ];
