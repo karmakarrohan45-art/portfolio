@@ -289,7 +289,7 @@ export function UpiCheckoutModal({
                   htmlFor={`utr-${session.orderId}`}
                   className="block text-xs font-medium text-mist-300"
                 >
-                  Enter 12-digit UPI UTR / Transaction ID after paying
+                  UPI Ref No: after paying
                 </label>
                 <input
                   id={`utr-${session.orderId}`}
