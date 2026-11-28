@@ -81,7 +81,7 @@ export const presets: EditingPreset[] = [
   },
   {
     id: "color-grading-lut-pack",
-    title: "Color Grading & Finishing Pack",
+    title: "Smokylens Transition",
     badge: "UPI Instant Pay",
     software: "DaVinci Resolve · Premiere Pro",
     format: ".cube · Presets",
