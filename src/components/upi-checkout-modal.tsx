@@ -2,6 +2,13 @@
 
 import { useEffect, useState } from "react";
 
+export type UpiPaymentOption = {
+  label: string;
+  upiId: string;
+  upiUri: string;
+  qrDataUrl: string;
+};
+
 export type UpiOrderSession = {
   presetId: string;
   orderId: string;
@@ -12,6 +19,7 @@ export type UpiOrderSession = {
   presetTitle: string;
   upiUri: string;
   qrDataUrl: string;
+  upiOptions?: UpiPaymentOption[];
 };
 
 type UpiCheckoutModalProps = {
@@ -25,6 +33,7 @@ export function UpiCheckoutModal({
   onClose,
   onSuccess,
 }: UpiCheckoutModalProps) {
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const [utr, setUtr] = useState("");
   const [buyerContact, setBuyerContact] = useState("");
   const [copied, setCopied] = useState(false);
@@ -33,6 +42,7 @@ export function UpiCheckoutModal({
 
   useEffect(() => {
     if (!session) return;
+    setSelectedIndex(0);
     setUtr("");
     setBuyerContact("");
     setError(null);
@@ -51,9 +61,22 @@ export function UpiCheckoutModal({
 
   if (!session) return null;
 
+  const options: UpiPaymentOption[] =
+    session.upiOptions && session.upiOptions.length > 0
+      ? session.upiOptions
+      : [
+          {
+            label: "UPI",
+            upiId: session.upiId,
+            upiUri: session.upiUri,
+            qrDataUrl: session.qrDataUrl,
+          },
+        ];
+  const activeOption = options[selectedIndex] ?? options[0];
+
   const handleCopyUpi = async () => {
     try {
-      await navigator.clipboard.writeText(session.upiId);
+      await navigator.clipboard.writeText(activeOption.upiId);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -109,7 +132,7 @@ export function UpiCheckoutModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-white/12 bg-ink-900 p-6 shadow-2xl">
+      <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/12 bg-ink-900 p-6 shadow-2xl">
         <button
           type="button"
           onClick={onClose}
@@ -133,10 +156,41 @@ export function UpiCheckoutModal({
           · Order <span className="font-mono text-xs">{session.orderId}</span>
         </p>
 
-        <div className="mt-5 flex flex-col items-center rounded-xl border border-white/10 bg-ink-950/70 p-4">
+        {options.length > 1 ? (
+          <div
+            role="tablist"
+            aria-label="Choose UPI ID"
+            className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-ink-950/70 p-1"
+          >
+            {options.map((opt, idx) => {
+              const active = idx === selectedIndex;
+              return (
+                <button
+                  key={opt.upiId}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setSelectedIndex(idx);
+                    setCopied(false);
+                  }}
+                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? "bg-brand-500 text-white shadow-sm"
+                      : "text-mist-300 hover:bg-white/5 hover:text-white"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <div className="mt-4 flex flex-col items-center rounded-xl border border-white/10 bg-ink-950/70 p-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={session.qrDataUrl}
+            src={activeOption.qrDataUrl}
             alt={`UPI QR code for ${session.presetTitle}`}
             width={200}
             height={200}
@@ -148,7 +202,7 @@ export function UpiCheckoutModal({
 
           <div className="mt-3 flex w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-ink-800 px-3 py-2">
             <span className="truncate font-mono text-xs text-mist-200">
-              {session.upiId}
+              {activeOption.upiId}
             </span>
             <button
               type="button"
@@ -160,7 +214,7 @@ export function UpiCheckoutModal({
           </div>
 
           <a
-            href={session.upiUri}
+            href={activeOption.upiUri}
             className="mt-3 inline-flex w-full items-center justify-center rounded-full border border-brand-400/50 bg-brand-500/15 px-4 py-2 text-xs font-semibold text-mist-50 transition hover:bg-brand-500/25"
           >
             Open UPI App on Mobile

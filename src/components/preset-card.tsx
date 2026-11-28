@@ -3,7 +3,11 @@
 import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
 import { type EditingPreset } from "@/lib/content";
-import { UpiCheckoutModal, type UpiOrderSession } from "./upi-checkout-modal";
+import {
+  UpiCheckoutModal,
+  type UpiOrderSession,
+  type UpiPaymentOption,
+} from "./upi-checkout-modal";
 
 type PresetCardProps = {
   preset: EditingPreset;
@@ -124,6 +128,7 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
         presetTitle?: string;
         upiUri?: string;
         qrDataUrl?: string;
+        upiOptions?: UpiPaymentOption[];
         error?: string;
       };
 
@@ -152,6 +157,7 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
         presetTitle: orderData.presetTitle,
         upiUri: orderData.upiUri,
         qrDataUrl: orderData.qrDataUrl,
+        upiOptions: orderData.upiOptions,
       });
     } catch {
       setCheckoutError("Network error while starting UPI checkout. Please try again.");

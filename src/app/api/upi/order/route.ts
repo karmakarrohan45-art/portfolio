@@ -27,14 +27,19 @@ export async function POST(request: Request) {
     );
   }
 
-  const upiId = (
+  const primaryUpiId = (
     process.env.UPI_ID ??
     process.env.NEXT_PUBLIC_UPI_ID ??
     ""
   ).trim();
+  const secondaryUpiId = (
+    process.env.UPI_SECONDARY_ID ??
+    process.env.NEXT_PUBLIC_UPI_SECONDARY_ID ??
+    ""
+  ).trim();
   const payeeName = (process.env.UPI_PAYEE_NAME ?? site.name).trim();
 
-  if (!upiId || !upiId.includes("@")) {
+  if (!primaryUpiId || !primaryUpiId.includes("@")) {
     return NextResponse.json(
       {
         error:
@@ -46,13 +51,21 @@ export async function POST(request: Request) {
 
   const orderId = `GA${Date.now()}`;
   const amountInr = (preset.pricePaise / 100).toFixed(2);
-  const upiUri =
-    `upi://pay?pa=${encodeURIComponent(upiId)}` +
+
+  const buildUpiUri = (vpa: string) =>
+    `upi://pay?pa=${encodeURIComponent(vpa)}` +
     `&pn=${encodeURIComponent(payeeName)}` +
     `&am=${amountInr}` +
     `&cu=INR` +
     `&tn=${encodeURIComponent(preset.title)}` +
     `&tr=${encodeURIComponent(orderId)}`;
+
+  const configuredIds = [
+    { label: "GPay / Any UPI", upiId: primaryUpiId },
+    ...(secondaryUpiId && secondaryUpiId.includes("@") && secondaryUpiId !== primaryUpiId
+      ? [{ label: "Paytm UPI", upiId: secondaryUpiId }]
+      : []),
+  ];
 
   try {
     await createOrderRecord({
@@ -63,24 +76,38 @@ export async function POST(request: Request) {
       currency: "INR",
     });
 
-    const qrDataUrl = await QRCode.toDataURL(upiUri, {
-      width: 280,
-      margin: 2,
-      color: {
-        dark: "#08080d",
-        light: "#ffffff",
-      },
-    });
+    const upiOptions = await Promise.all(
+      configuredIds.map(async (item) => {
+        const uri = buildUpiUri(item.upiId);
+        const qr = await QRCode.toDataURL(uri, {
+          width: 280,
+          margin: 2,
+          color: {
+            dark: "#08080d",
+            light: "#ffffff",
+          },
+        });
+        return {
+          label: item.label,
+          upiId: item.upiId,
+          upiUri: uri,
+          qrDataUrl: qr,
+        };
+      }),
+    );
+
+    const primary = upiOptions[0];
 
     return NextResponse.json({
       orderId,
-      upiId,
+      upiId: primary.upiId,
       payeeName,
       amountInr,
       priceLabel: preset.price ?? `₹${Math.round(preset.pricePaise / 100)}`,
       presetTitle: preset.title,
-      upiUri,
-      qrDataUrl,
+      upiUri: primary.upiUri,
+      qrDataUrl: primary.qrDataUrl,
+      upiOptions,
     });
   } catch {
     return NextResponse.json(
