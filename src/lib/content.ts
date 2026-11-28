@@ -50,6 +50,9 @@ export const site = {
 export const presetsDriveUrl =
   "https://drive.google.com/drive/folders/1nF7XVFI4-Gr9PnpRqRDMPE66p-jw_qD0";
 
+export const flashyPixelPresetDownloadUrl =
+  "https://drive.google.com/uc?export=download&id=1EdmFhdJVtHLSg50ajr4w_TKEWo5-zsM0";
+
 export const navLinks = [
   { label: "Work", href: "#work" },
   { label: "About", href: "#about" },
@@ -66,7 +69,7 @@ export const presets: EditingPreset[] = [
     price: "₹999",
     pricePaise: 99900,
     visual: "motion",
-    buyUrl: presetsDriveUrl,
+    buyUrl: flashyPixelPresetDownloadUrl,
     shopifyHandle: "flashy-pixel-grid-effect-transition",
     shopifyHandles: ["flashy-pixel-grid-effect-transition", "smoky-effect", "pixel-preset"],
     imageSrc: "/presets/smoky-effect.jpg",

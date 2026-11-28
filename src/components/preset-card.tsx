@@ -369,7 +369,6 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
       onSuccess={(downloadUrl, utr) => {
         setPurchasedUrl(downloadUrl);
         setConfirmedUtr(utr);
-        setUpiSession(null);
       }}
     />
     </>
