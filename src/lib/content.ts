@@ -60,7 +60,7 @@ export const presets: EditingPreset[] = [
   {
     id: "motion-graphics-presets",
     title: "Flashy Pixel grid effect transition",
-    badge: "Razorpay Checkout",
+    badge: "UPI Instant Pay",
     software: "Software - Premiere Pro",
     format: ".ffx · .prfpset",
     price: "₹999",
@@ -79,7 +79,7 @@ export const presets: EditingPreset[] = [
   {
     id: "color-grading-lut-pack",
     title: "Color Grading & Finishing Pack",
-    badge: "Razorpay Checkout",
+    badge: "UPI Instant Pay",
     software: "DaVinci Resolve · Premiere Pro",
     format: ".cube · Presets",
     price: "₹499",

@@ -2,64 +2,8 @@
 
 import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
-import { site, type EditingPreset } from "@/lib/content";
-
-type RazorpaySuccessResponse = {
-  razorpay_payment_id: string;
-  razorpay_order_id: string;
-  razorpay_signature: string;
-};
-
-type RazorpayFailedResponse = {
-  error?: {
-    description?: string;
-  };
-};
-
-type RazorpayCheckoutOptions = {
-  key: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  order_id: string;
-  theme?: { color?: string };
-  handler: (response: RazorpaySuccessResponse) => void | Promise<void>;
-  modal?: { ondismiss?: () => void };
-};
-
-type RazorpayInstance = {
-  open: () => void;
-  on: (event: string, callback: (response: RazorpayFailedResponse) => void) => void;
-};
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: RazorpayCheckoutOptions) => RazorpayInstance;
-  }
-}
-
-let razorpayScriptPromise: Promise<boolean> | null = null;
-
-function loadRazorpayScript(): Promise<boolean> {
-  if (typeof window === "undefined") return Promise.resolve(false);
-  if (window.Razorpay) return Promise.resolve(true);
-  if (razorpayScriptPromise) return razorpayScriptPromise;
-
-  razorpayScriptPromise = new Promise((resolve) => {
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    script.onload = () => resolve(Boolean(window.Razorpay));
-    script.onerror = () => {
-      razorpayScriptPromise = null;
-      resolve(false);
-    };
-    document.body.appendChild(script);
-  });
-
-  return razorpayScriptPromise;
-}
+import { type EditingPreset } from "@/lib/content";
+import { UpiCheckoutModal, type UpiOrderSession } from "./upi-checkout-modal";
 
 type PresetCardProps = {
   preset: EditingPreset;
@@ -134,8 +78,9 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
   const [durationLabel, setDurationLabel] = useState<string | undefined>(undefined);
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [upiSession, setUpiSession] = useState<UpiOrderSession | null>(null);
   const [purchasedUrl, setPurchasedUrl] = useState<string | null>(null);
-  const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [confirmedUtr, setConfirmedUtr] = useState<string | null>(null);
 
   const startPreview = useCallback(() => {
     setHovered(true);
@@ -164,101 +109,56 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
     setCheckoutError(null);
 
     try {
-      const [orderResponse, sdkLoaded] = await Promise.all([
-        fetch("/api/razorpay/order", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ presetId: preset.id }),
-        }),
-        loadRazorpayScript(),
-      ]);
+      const orderResponse = await fetch("/api/upi/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ presetId: preset.id }),
+      });
 
       const orderData = (await orderResponse.json()) as {
         orderId?: string;
-        amount?: number;
-        currency?: string;
-        keyId?: string;
+        upiId?: string;
+        payeeName?: string;
+        amountInr?: string;
+        priceLabel?: string;
         presetTitle?: string;
+        upiUri?: string;
+        qrDataUrl?: string;
         error?: string;
       };
 
       if (
         !orderResponse.ok ||
         !orderData.orderId ||
-        !orderData.amount ||
-        !orderData.currency ||
-        !orderData.keyId
+        !orderData.upiId ||
+        !orderData.payeeName ||
+        !orderData.amountInr ||
+        !orderData.priceLabel ||
+        !orderData.presetTitle ||
+        !orderData.upiUri ||
+        !orderData.qrDataUrl
       ) {
-        setCheckoutError(orderData.error ?? "Unable to start Razorpay checkout.");
-        setCheckingOut(false);
+        setCheckoutError(orderData.error ?? "Unable to start UPI checkout.");
         return;
       }
 
-      if (!sdkLoaded || !window.Razorpay) {
-        setCheckoutError("Failed to load Razorpay Checkout. Please check your connection.");
-        setCheckingOut(false);
-        return;
-      }
-
-      const razorpay = new window.Razorpay({
-        key: orderData.keyId,
-        amount: orderData.amount,
-        currency: orderData.currency,
-        name: site.name,
-        description: orderData.presetTitle ?? preset.title,
-        order_id: orderData.orderId,
-        theme: { color: "#6d5cff" },
-        handler: async (payment) => {
-          try {
-            const verifyResponse = await fetch("/api/razorpay/verify", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                presetId: preset.id,
-                ...payment,
-              }),
-            });
-
-            const verifyData = (await verifyResponse.json()) as {
-              verified?: boolean;
-              paymentId?: string;
-              downloadUrl?: string;
-              error?: string;
-            };
-
-            if (!verifyResponse.ok || !verifyData.verified || !verifyData.downloadUrl) {
-              setCheckoutError(
-                verifyData.error ?? "Payment received, but verification failed.",
-              );
-              return;
-            }
-
-            setPaymentId(verifyData.paymentId ?? payment.razorpay_payment_id);
-            setPurchasedUrl(verifyData.downloadUrl);
-          } catch {
-            setCheckoutError("Network error while verifying payment.");
-          } finally {
-            setCheckingOut(false);
-          }
-        },
-        modal: {
-          ondismiss: () => setCheckingOut(false),
-        },
+      setUpiSession({
+        presetId: preset.id,
+        orderId: orderData.orderId,
+        upiId: orderData.upiId,
+        payeeName: orderData.payeeName,
+        amountInr: orderData.amountInr,
+        priceLabel: orderData.priceLabel,
+        presetTitle: orderData.presetTitle,
+        upiUri: orderData.upiUri,
+        qrDataUrl: orderData.qrDataUrl,
       });
-
-      razorpay.on("payment.failed", (failure) => {
-        setCheckoutError(
-          failure.error?.description ?? "Payment failed or was cancelled.",
-        );
-        setCheckingOut(false);
-      });
-
-      razorpay.open();
     } catch {
-      setCheckoutError("Network error while starting checkout. Please try again.");
+      setCheckoutError("Network error while starting UPI checkout. Please try again.");
+    } finally {
       setCheckingOut(false);
     }
-  }, [checkingOut, preset.id, preset.title]);
+  }, [checkingOut, preset.id]);
 
   const handleWatch = useCallback(() => {
     if (!preset.previewSrc || !onWatch) return;
@@ -270,6 +170,7 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
   const canWatchVideo = Boolean(preset.previewSrc && onWatch && !failed);
 
   return (
+    <>
     <article
       className={`group overflow-hidden rounded-card border border-white/10 bg-ink-800 transition duration-300 hover:-translate-y-1.5 hover:border-brand-500/60 hover:shadow-[0_24px_60px_rgba(0,0,0,0.55)] ${
         featured ? "grid md:grid-cols-[1.1fr_1fr]" : "flex h-full flex-col"
@@ -290,7 +191,7 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
         aria-label={
           canWatchVideo
             ? `Watch ${preset.title}`
-            : `Buy ${preset.title} via Razorpay Checkout`
+            : `Buy ${preset.title} via UPI`
         }
         className={`card-surface relative block w-full cursor-pointer overflow-hidden text-left disabled:cursor-wait ${
           featured ? "aspect-video md:aspect-auto md:min-h-72" : "aspect-video"
@@ -397,7 +298,7 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
 
         {purchasedUrl ? (
           <p role="status" className="text-xs leading-relaxed text-emerald-300">
-            Payment verified{paymentId ? ` (${paymentId})` : ""}. Your download is ready.
+            Payment confirmed{confirmedUtr ? ` (UTR: ${confirmedUtr})` : ""}. Your download is ready.
           </p>
         ) : null}
 
@@ -437,7 +338,7 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
               disabled={checkingOut}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-linear-to-br from-brand-500 to-aqua-400 px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-wait disabled:opacity-70"
             >
-              {checkingOut ? "Opening payment…" : "Buy Presets"}
+              {checkingOut ? "Opening UPI…" : "Buy Presets"}
               <svg
                 viewBox="0 0 24 24"
                 className="size-3.5"
@@ -455,5 +356,16 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
         </div>
       </div>
     </article>
+
+    <UpiCheckoutModal
+      session={upiSession}
+      onClose={() => setUpiSession(null)}
+      onSuccess={(downloadUrl, utr) => {
+        setPurchasedUrl(downloadUrl);
+        setConfirmedUtr(utr);
+        setUpiSession(null);
+      }}
+    />
+    </>
   );
 }

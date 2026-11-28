@@ -20,6 +20,8 @@ async function ensureOrdersTable(): Promise<void> {
           id BIGSERIAL PRIMARY KEY,
           order_id TEXT UNIQUE NOT NULL,
           payment_id TEXT,
+          utr TEXT,
+          buyer_contact TEXT,
           preset_id TEXT NOT NULL,
           preset_title TEXT NOT NULL,
           amount_paise INTEGER NOT NULL,
@@ -31,6 +33,8 @@ async function ensureOrdersTable(): Promise<void> {
           paid_at TIMESTAMPTZ
         )
       `;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS utr TEXT`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_contact TEXT`;
     })().catch((err) => {
       schemaPromise = null;
       throw err;
@@ -40,17 +44,15 @@ async function ensureOrdersTable(): Promise<void> {
   await schemaPromise;
 }
 
-export type OrderRecord = {
-  order_id: string;
-  payment_id: string | null;
-  preset_id: string;
-  preset_title: string;
-  amount_paise: number;
-  currency: string;
-  status: string;
-  download_token: string;
-  download_count: number;
-};
+export class UpiOrderError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = "UpiOrderError";
+    this.status = status;
+  }
+}
 
 export async function createOrderRecord(params: {
   orderId: string;
@@ -79,7 +81,7 @@ export async function createOrderRecord(params: {
       ${params.presetTitle},
       ${params.amountPaise},
       ${params.currency},
-      'created',
+      'pending_upi',
       ${downloadToken}
     )
     ON CONFLICT (order_id) DO NOTHING
@@ -88,63 +90,46 @@ export async function createOrderRecord(params: {
   return downloadToken;
 }
 
-export async function markOrderPaid(params: {
+export async function confirmUpiOrderPayment(params: {
   orderId: string;
-  paymentId: string;
-  presetId?: string;
-  presetTitle?: string;
-  amountPaise?: number;
-  currency?: string;
+  presetId: string;
+  utr: string;
+  buyerContact?: string;
 }): Promise<string> {
   await ensureOrdersTable();
   const sql = getSql();
-  const fallbackToken = crypto.randomBytes(24).toString("hex");
+
+  const existingUtr = (await sql`
+    SELECT order_id
+    FROM orders
+    WHERE utr = ${params.utr} AND order_id <> ${params.orderId}
+    LIMIT 1
+  `) as Array<{ order_id: string }>;
+
+  if (existingUtr.length > 0) {
+    throw new UpiOrderError(
+      "This UTR / transaction reference has already been used for another order.",
+      409,
+    );
+  }
 
   const updated = (await sql`
     UPDATE orders
     SET
       status = 'paid',
-      payment_id = ${params.paymentId},
+      utr = ${params.utr},
+      payment_id = ${params.utr},
+      buyer_contact = ${params.buyerContact ?? null},
       paid_at = COALESCE(paid_at, NOW())
-    WHERE order_id = ${params.orderId}
+    WHERE order_id = ${params.orderId} AND preset_id = ${params.presetId}
     RETURNING download_token
   `) as Array<{ download_token: string }>;
 
-  if (updated.length > 0) {
-    return updated[0].download_token;
+  if (updated.length === 0) {
+    throw new UpiOrderError("Order not found. Please start checkout again.", 404);
   }
 
-  const inserted = (await sql`
-    INSERT INTO orders (
-      order_id,
-      payment_id,
-      preset_id,
-      preset_title,
-      amount_paise,
-      currency,
-      status,
-      download_token,
-      paid_at
-    )
-    VALUES (
-      ${params.orderId},
-      ${params.paymentId},
-      ${params.presetId ?? "unknown"},
-      ${params.presetTitle ?? "Preset Pack"},
-      ${params.amountPaise ?? 0},
-      ${params.currency ?? "INR"},
-      'paid',
-      ${fallbackToken},
-      NOW()
-    )
-    ON CONFLICT (order_id) DO UPDATE
-      SET status = 'paid',
-          payment_id = EXCLUDED.payment_id,
-          paid_at = COALESCE(orders.paid_at, NOW())
-    RETURNING download_token
-  `) as Array<{ download_token: string }>;
-
-  return inserted[0].download_token;
+  return updated[0].download_token;
 }
 
 export async function consumeDownloadToken(
