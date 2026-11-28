@@ -53,6 +53,9 @@ export const presetsDriveUrl =
 export const flashyPixelPresetDownloadUrl =
   "https://drive.google.com/uc?export=download&id=1EdmFhdJVtHLSg50ajr4w_TKEWo5-zsM0";
 
+export const smokylensPresetDownloadUrl =
+  "https://drive.google.com/uc?export=download&id=1y-TQSHo6sbKwHrrURPKMegtSRQIm2hiQ";
+
 export const navLinks = [
   { label: "Work", href: "#work" },
   { label: "About", href: "#about" },
@@ -88,7 +91,7 @@ export const presets: EditingPreset[] = [
     price: "₹499",
     pricePaise: 49900,
     visual: "color",
-    buyUrl: presetsDriveUrl,
+    buyUrl: smokylensPresetDownloadUrl,
     shopifyHandle: "color-grading-finishing-pack",
     imageSrc: "/presets/smokylens-transition.jpg",
     previewSrc: "/video/smokylens-transition.mp4",
