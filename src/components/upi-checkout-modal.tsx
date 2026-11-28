@@ -289,7 +289,7 @@ export function UpiCheckoutModal({
                   htmlFor={`utr-${session.orderId}`}
                   className="block text-xs font-medium text-mist-300"
                 >
-                  UPI Ref No: after paying
+                  Enter UPI Ref No: after paying
                 </label>
                 <input
                   id={`utr-${session.orderId}`}
@@ -307,7 +307,7 @@ export function UpiCheckoutModal({
                   htmlFor={`contact-${session.orderId}`}
                   className="block text-xs font-medium text-mist-400"
                 >
-                  Email or WhatsApp (optional, for order receipt)
+                  Enter Email or WhatsApp (optional, for order receipt)
                 </label>
                 <input
                   id={`contact-${session.orderId}`}
