@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type EditingPreset } from "@/lib/content";
 import {
   UpiCheckoutModal,
@@ -74,11 +74,13 @@ function PresetIcon({ visual = "bundle" }: { visual?: EditingPreset["visual"] })
 }
 
 export function PresetCard({ preset, featured = false, onWatch }: PresetCardProps) {
+  const cardRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [autoStarted, setAutoStarted] = useState(false);
   const [durationLabel, setDurationLabel] = useState<string | undefined>(undefined);
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -97,10 +99,56 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
 
   const stopPreview = useCallback(() => {
     setHovered(false);
+    if (autoStarted) return;
     const video = videoRef.current;
     if (!video) return;
     video.pause();
-  }, []);
+  }, [autoStarted]);
+
+  useEffect(() => {
+    if (!preset.autoPreviewDelayMs || !preset.previewSrc || failed) return;
+    const delayMs = preset.autoPreviewDelayMs;
+    const el = cardRef.current;
+
+    const triggerAutoStart = () => {
+      const video = videoRef.current;
+      if (video && video.readyState >= 2) {
+        setReady(true);
+      }
+      setAutoStarted(true);
+    };
+
+    if (!el || typeof IntersectionObserver === "undefined") {
+      const fallbackTimer = setTimeout(triggerAutoStart, delayMs);
+      return () => clearTimeout(fallbackTimer);
+    }
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !timer) {
+          timer = setTimeout(triggerAutoStart, delayMs);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.35 },
+    );
+
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, [preset.autoPreviewDelayMs, preset.previewSrc, failed]);
+
+  useEffect(() => {
+    if (!autoStarted || !ready || failed) return;
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = true;
+    video.currentTime = 0;
+    void video.play().catch(() => {});
+  }, [autoStarted, ready, failed]);
 
   const canHover = useCallback(
     () => typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches,
@@ -172,12 +220,13 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
     onWatch(preset, durationLabel);
   }, [durationLabel, onWatch, preset, stopPreview]);
 
-  const showVideo = hovered && ready && !failed;
+  const showVideo = (hovered || autoStarted) && ready && !failed;
   const canWatchVideo = Boolean(preset.previewSrc && onWatch && !failed);
 
   return (
     <>
     <article
+      ref={cardRef}
       className={`group overflow-hidden rounded-card border border-white/10 bg-ink-800 transition duration-300 hover:-translate-y-1.5 hover:border-brand-500/60 hover:shadow-[0_24px_60px_rgba(0,0,0,0.55)] ${
         featured ? "grid md:grid-cols-[1.1fr_1fr]" : "flex h-full flex-col"
       }`}
@@ -206,7 +255,7 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
         {preset.previewSrc && !failed ? (
           <video
             ref={videoRef}
-            className={`relative z-[1] size-full object-cover transition-opacity duration-500 ${
+            className={`relative z-[1] size-full object-cover transition-opacity duration-700 ${
               showVideo ? "opacity-100" : "opacity-0"
             }`}
             src={preset.previewSrc}
@@ -235,8 +284,8 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
             src={preset.imageSrc}
             alt={preset.title}
             fill
-            sizes="(min-width: 640px) 50vw, 100vw"
-            className={`pointer-events-none z-[2] object-cover transition-all duration-500 group-hover:scale-105 ${
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            className={`pointer-events-none z-[2] object-cover transition-all duration-700 group-hover:scale-105 ${
               showVideo ? "opacity-0" : "opacity-100"
             }`}
             onError={() => setImageFailed(true)}

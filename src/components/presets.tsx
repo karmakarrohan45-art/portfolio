@@ -45,7 +45,7 @@ export function Presets() {
             <PresetCard preset={presets[0]} featured onWatch={handleWatch} />
           </Reveal>
         ) : (
-          <div className="grid gap-7 sm:grid-cols-2">
+          <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
             {presets.map((preset, i) => (
               <Reveal key={preset.id} delay={i * 90} className="h-full">
                 <PresetCard preset={preset} onWatch={handleWatch} />

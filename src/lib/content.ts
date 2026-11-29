@@ -26,6 +26,7 @@ export type EditingPreset = {
   shopifyVariantId?: string;
   imageSrc?: string;
   previewSrc?: string;
+  autoPreviewDelayMs?: number;
   resolution?: string;
   description: string;
   tags: string[];
@@ -55,6 +56,9 @@ export const flashyPixelPresetDownloadUrl =
 
 export const smokylensPresetDownloadUrl =
   "https://drive.google.com/uc?export=download&id=1y-TQSHo6sbKwHrrURPKMegtSRQIm2hiQ";
+
+export const ghostEffectPresetDownloadUrl =
+  "https://drive.google.com/uc?export=download&id=1KKOG4kTPyXh4FqVgr6qokYFYoeCOOty9";
 
 export const navLinks = [
   { label: "Work", href: "#work" },
@@ -99,6 +103,23 @@ export const presets: EditingPreset[] = [
     description:
       "Smokylens Transition made for Premiere Pro",
     tags: ["Color Grading", "DaVinci Resolve", "LUTs"],
+  },
+  {
+    id: "ghost-effect-transition",
+    title: "Ghost Effect Transition",
+    badge: "UPI Instant Pay",
+    software: "Software - Premiere Pro",
+    format: ".ffx · .prfpset",
+    price: "₹2",
+    pricePaise: 200,
+    visual: "motion",
+    buyUrl: ghostEffectPresetDownloadUrl,
+    imageSrc: "/presets/ghost-effect.jpg",
+    previewSrc: "/video/ghost.mp4",
+    autoPreviewDelayMs: 3000,
+    resolution: "1920×1080",
+    description: "Ghost effect transition made for Premiere Pro.",
+    tags: ["Special Effects", "Transitions", "Premiere Pro"],
   },
 ];
 
