@@ -81,6 +81,7 @@ export const presets: EditingPreset[] = [
     shopifyHandles: ["flashy-pixel-grid-effect-transition", "smoky-effect", "pixel-preset"],
     imageSrc: "/presets/smoky-effect.jpg",
     previewSrc: "/video/smoky-effect.mp4",
+    autoPreviewDelayMs: 3000,
     resolution: "1920×1080",
     description:
       "Pixel grid effect transition made for Premiere Pro.",
@@ -99,6 +100,7 @@ export const presets: EditingPreset[] = [
     shopifyHandle: "color-grading-finishing-pack",
     imageSrc: "/presets/smokylens-transition.jpg",
     previewSrc: "/video/smokylens-transition.mp4",
+    autoPreviewDelayMs: 3000,
     resolution: "1920×1080",
     description:
       "Smokylens Transition made for Premiere Pro",
