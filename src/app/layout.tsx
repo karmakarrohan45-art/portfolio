@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Sora } from "next/font/google";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { site } from "@/lib/content";
 import "./globals.css";
 
@@ -58,6 +59,7 @@ export default function RootLayout({
         <noscript>
           <style>{`.reveal{opacity:1}`}</style>
         </noscript>
+        <PullToRefresh />
         {children}
       </body>
     </html>
