@@ -91,7 +91,7 @@ export const presets: EditingPreset[] = [
     id: "color-grading-lut-pack",
     title: "Smokylens Transition",
     badge: "UPI Instant Pay",
-    software: "DaVinci Resolve · Premiere Pro",
+    software: "Software - Premiere Pro",
     format: ".cube · Presets",
     price: "₹699",
     pricePaise: 69900,
