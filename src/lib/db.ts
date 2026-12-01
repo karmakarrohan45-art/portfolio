@@ -90,14 +90,101 @@ export async function createOrderRecord(params: {
   return downloadToken;
 }
 
+export type OrderStatus =
+  | "created"
+  | "pending_upi"
+  | "pending_approval"
+  | "paid"
+  | "rejected";
+
+export type OrderRecord = {
+  orderId: string;
+  presetId: string;
+  presetTitle: string;
+  amountPaise: number;
+  currency: string;
+  status: string;
+  utr: string | null;
+  buyerContact: string | null;
+  downloadToken: string;
+  downloadCount: number;
+  createdAt: string;
+  paidAt: string | null;
+};
+
+type RawOrderRow = {
+  order_id: string;
+  preset_id: string;
+  preset_title: string;
+  amount_paise: number;
+  currency: string;
+  status: string;
+  utr: string | null;
+  buyer_contact: string | null;
+  download_token: string;
+  download_count: number;
+  created_at: string | Date;
+  paid_at: string | Date | null;
+};
+
+function mapOrderRow(row: RawOrderRow): OrderRecord {
+  return {
+    orderId: row.order_id,
+    presetId: row.preset_id,
+    presetTitle: row.preset_title,
+    amountPaise: Number(row.amount_paise),
+    currency: row.currency,
+    status: row.status,
+    utr: row.utr,
+    buyerContact: row.buyer_contact,
+    downloadToken: row.download_token,
+    downloadCount: Number(row.download_count),
+    createdAt:
+      row.created_at instanceof Date
+        ? row.created_at.toISOString()
+        : String(row.created_at),
+    paidAt:
+      row.paid_at instanceof Date
+        ? row.paid_at.toISOString()
+        : row.paid_at
+          ? String(row.paid_at)
+          : null,
+  };
+}
+
 export async function confirmUpiOrderPayment(params: {
   orderId: string;
   presetId: string;
   utr: string;
   buyerContact?: string;
-}): Promise<string> {
+}): Promise<{ downloadToken: string; status: string }> {
   await ensureOrdersTable();
   const sql = getSql();
+
+  const existingOrder = (await sql`
+    SELECT status, download_token
+    FROM orders
+    WHERE order_id = ${params.orderId} AND preset_id = ${params.presetId}
+    LIMIT 1
+  `) as Array<{ status: string; download_token: string }>;
+
+  if (existingOrder.length === 0) {
+    throw new UpiOrderError("Order not found. Please start checkout again.", 404);
+  }
+
+  if (existingOrder[0].status === "paid") {
+    return {
+      downloadToken: existingOrder[0].download_token,
+      status: "paid",
+    };
+  }
+
+  if (existingOrder[0].status === "rejected") {
+    throw new UpiOrderError(
+      "This order was rejected. Please start a fresh checkout.",
+      400,
+    );
+  }
 
   const existingUtr = (await sql`
     SELECT order_id
@@ -108,7 +195,7 @@ export async function confirmUpiOrderPayment(params: {
 
   if (existingUtr.length > 0) {
     throw new UpiOrderError(
-      "This UTR / transaction reference has already been used for another order.",
+      "This UPI Ref No has already been used for another order.",
       409,
     );
   }
@@ -116,20 +203,148 @@ export async function confirmUpiOrderPayment(params: {
   const updated = (await sql`
     UPDATE orders
     SET
-      status = 'paid',
+      status = 'pending_approval',
       utr = ${params.utr},
       payment_id = ${params.utr},
-      buyer_contact = ${params.buyerContact ?? null},
-      paid_at = COALESCE(paid_at, NOW())
+      buyer_contact = ${params.buyerContact ?? null}
     WHERE order_id = ${params.orderId} AND preset_id = ${params.presetId}
-    RETURNING download_token
-  `) as Array<{ download_token: string }>;
+    RETURNING download_token, status
+  `) as Array<{ download_token: string; status: string }>;
 
   if (updated.length === 0) {
     throw new UpiOrderError("Order not found. Please start checkout again.", 404);
   }
 
-  return updated[0].download_token;
+  return {
+    downloadToken: updated[0].download_token,
+    status: updated[0].status,
+  };
+}
+
+export async function getOrderByToken(
+  token: string,
+): Promise<OrderRecord | null> {
+  await ensureOrdersTable();
+  const sql = getSql();
+
+  const rows = (await sql`
+    SELECT
+      order_id,
+      preset_id,
+      preset_title,
+      amount_paise,
+      currency,
+      status,
+      utr,
+      buyer_contact,
+      download_token,
+      download_count,
+      created_at,
+      paid_at
+    FROM orders
+    WHERE download_token = ${token}
+    LIMIT 1
+  `) as RawOrderRow[];
+
+  return rows.length > 0 ? mapOrderRow(rows[0]) : null;
+}
+
+export async function listOrders(limit = 100): Promise<OrderRecord[]> {
+  await ensureOrdersTable();
+  const sql = getSql();
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+
+  const rows = (await sql`
+    SELECT
+      order_id,
+      preset_id,
+      preset_title,
+      amount_paise,
+      currency,
+      status,
+      utr,
+      buyer_contact,
+      download_token,
+      download_count,
+      created_at,
+      paid_at
+    FROM orders
+    ORDER BY
+      CASE status
+        WHEN 'pending_approval' THEN 0
+        WHEN 'pending_upi' THEN 1
+        WHEN 'paid' THEN 2
+        ELSE 3
+      END,
+      created_at DESC
+    LIMIT ${safeLimit}
+  `) as RawOrderRow[];
+
+  return rows.map(mapOrderRow);
+}
+
+export async function reviewOrder(params: {
+  orderId: string;
+  decision: "approve" | "reject";
+}): Promise<OrderRecord> {
+  await ensureOrdersTable();
+  const sql = getSql();
+
+  if (params.decision === "approve") {
+    const rows = (await sql`
+      UPDATE orders
+      SET
+        status = 'paid',
+        paid_at = COALESCE(paid_at, NOW())
+      WHERE order_id = ${params.orderId}
+      RETURNING
+        order_id,
+        preset_id,
+        preset_title,
+        amount_paise,
+        currency,
+        status,
+        utr,
+        buyer_contact,
+        download_token,
+        download_count,
+        created_at,
+        paid_at
+    `) as RawOrderRow[];
+
+    if (rows.length === 0) {
+      throw new UpiOrderError("Order not found.", 404);
+    }
+
+    return mapOrderRow(rows[0]);
+  }
+
+  const rows = (await sql`
+    UPDATE orders
+    SET
+      status = 'rejected',
+      paid_at = NULL
+    WHERE order_id = ${params.orderId}
+    RETURNING
+      order_id,
+      preset_id,
+      preset_title,
+      amount_paise,
+      currency,
+      status,
+      utr,
+      buyer_contact,
+      download_token,
+      download_count,
+      created_at,
+      paid_at
+  `) as RawOrderRow[];
+
+  if (rows.length === 0) {
+    throw new UpiOrderError("Order not found.", 404);
+  }
+
+  return mapOrderRow(rows[0]);
 }
 
 export async function consumeDownloadToken(

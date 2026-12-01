@@ -23,10 +23,11 @@ export async function GET(
   }
 
   if (order.status !== "paid") {
-    return NextResponse.json(
-      { error: "Payment for this order is not completed yet." },
-      { status: 403 },
-    );
+    const message =
+      order.status === "rejected"
+        ? "Payment verification was rejected. Please contact support."
+        : "Your UPI payment is pending admin verification. Please check your order status page and try again once approved.";
+    return NextResponse.json({ error: message }, { status: 403 });
   }
 
   const preset = presets.find((item) => item.id === order.presetId);

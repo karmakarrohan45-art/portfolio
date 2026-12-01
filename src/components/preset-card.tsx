@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type EditingPreset } from "@/lib/content";
 import {
   UpiCheckoutModal,
+  type SubmittedUpiOrder,
   type UpiOrderSession,
   type UpiPaymentOption,
 } from "./upi-checkout-modal";
@@ -85,8 +86,155 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [upiSession, setUpiSession] = useState<UpiOrderSession | null>(null);
-  const [purchasedUrl, setPurchasedUrl] = useState<string | null>(null);
-  const [confirmedUtr, setConfirmedUtr] = useState<string | null>(null);
+  const [submittedOrder, setSubmittedOrder] = useState<SubmittedUpiOrder | null>(null);
+
+  const storageKey = `ga_preset_order_${preset.id}`;
+
+  const persistOrder = useCallback(
+    (order: SubmittedUpiOrder | null) => {
+      if (typeof window === "undefined") return;
+      try {
+        if (!order || order.status === "rejected") {
+          window.localStorage.removeItem(storageKey);
+        } else {
+          window.localStorage.setItem(storageKey, JSON.stringify(order));
+        }
+      } catch {
+        // Ignore storage quota errors
+      }
+    },
+    [storageKey],
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let savedToken: string | null = null;
+    let savedOrder: SubmittedUpiOrder | null = null;
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<SubmittedUpiOrder>;
+        if (parsed.token && parsed.orderId && parsed.utr && parsed.statusUrl) {
+          savedToken = parsed.token;
+          savedOrder = {
+            token: parsed.token,
+            orderId: parsed.orderId,
+            utr: parsed.utr,
+            status: parsed.status ?? "pending_approval",
+            statusUrl: parsed.statusUrl,
+            downloadUrl: parsed.downloadUrl ?? null,
+          };
+        }
+      }
+    } catch {
+      savedToken = null;
+    }
+
+    if (!savedToken || !savedOrder) return;
+
+    let cancelled = false;
+    const syncOrderStatus = async () => {
+      try {
+        const res = await fetch(
+          `/api/upi/status?token=${encodeURIComponent(savedToken!)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          status?: string;
+          orderId?: string;
+          utr?: string | null;
+          statusUrl?: string;
+          downloadUrl?: string | null;
+        };
+        if (!data.status || cancelled) return;
+
+        if (data.status === "rejected") {
+          persistOrder(null);
+          setSubmittedOrder(null);
+          setCheckoutError(
+            "Previous UPI Ref No could not be verified. Please check your Ref No or contact support.",
+          );
+          return;
+        }
+
+        const nextOrder: SubmittedUpiOrder = {
+          token: savedToken!,
+          orderId: data.orderId ?? savedOrder!.orderId,
+          utr: data.utr ?? savedOrder!.utr,
+          status: data.status,
+          statusUrl: data.statusUrl ?? savedOrder!.statusUrl,
+          downloadUrl: data.downloadUrl ?? null,
+        };
+        persistOrder(nextOrder);
+        setSubmittedOrder(nextOrder);
+      } catch {
+        if (!cancelled && savedOrder) {
+          setSubmittedOrder(savedOrder);
+        }
+      }
+    };
+
+    void syncOrderStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, [storageKey, persistOrder]);
+
+  useEffect(() => {
+    if (!submittedOrder || submittedOrder.status !== "pending_approval") return;
+
+    let cancelled = false;
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(
+          `/api/upi/status?token=${encodeURIComponent(submittedOrder.token)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          status?: string;
+          statusUrl?: string;
+          downloadUrl?: string | null;
+        };
+        if (!data.status || data.status === submittedOrder.status || cancelled) {
+          return;
+        }
+
+        if (data.status === "rejected") {
+          persistOrder(null);
+          setSubmittedOrder(null);
+          setCheckoutError(
+            "UPI Ref No verification was rejected. Please recheck your Ref No or try again.",
+          );
+          return;
+        }
+
+        const nextOrder: SubmittedUpiOrder = {
+          ...submittedOrder,
+          status: data.status,
+          statusUrl: data.statusUrl ?? submittedOrder.statusUrl,
+          downloadUrl: data.downloadUrl ?? null,
+        };
+        persistOrder(nextOrder);
+        setSubmittedOrder(nextOrder);
+      } catch {
+        // Ignore transient polling failures
+      }
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [submittedOrder, persistOrder]);
+
+  const purchasedUrl =
+    submittedOrder?.status === "paid" ? submittedOrder.downloadUrl : null;
+  const confirmedUtr =
+    submittedOrder?.status === "paid" ? submittedOrder.utr : null;
+  const pendingApprovalOrder =
+    submittedOrder?.status === "pending_approval" ? submittedOrder : null;
 
   const startPreview = useCallback(() => {
     setHovered(true);
@@ -353,7 +501,11 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
 
         {purchasedUrl ? (
           <p role="status" className="text-xs leading-relaxed text-emerald-300">
-            Payment confirmed{confirmedUtr ? ` (UTR: ${confirmedUtr})` : ""}. Your download is ready.
+            Payment approved{confirmedUtr ? ` (Ref: ${confirmedUtr})` : ""}. Your download is ready.
+          </p>
+        ) : pendingApprovalOrder ? (
+          <p role="status" className="text-xs leading-relaxed text-amber-200">
+            Verifying UPI Ref No ({pendingApprovalOrder.utr}). Download unlocks automatically once approved.
           </p>
         ) : null}
 
@@ -366,26 +518,47 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <span className="text-xs text-mist-500">{preset.format}</span>
           {purchasedUrl ? (
-            <a
-              href={purchasedUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-linear-to-br from-brand-500 to-aqua-400 px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
-            >
-              Download Presets
-              <svg
-                viewBox="0 0 24 24"
-                className="size-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={purchasedUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-linear-to-br from-brand-500 to-aqua-400 px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
               >
-                <path d="M7 17L17 7M9 7h8v8" />
-              </svg>
-            </a>
+                Download Presets
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M7 17L17 7M9 7h8v8" />
+                </svg>
+              </a>
+            </div>
+          ) : pendingApprovalOrder ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={pendingApprovalOrder.statusUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25"
+              >
+                Verifying… Check Status
+              </a>
+              <button
+                type="button"
+                onClick={handleBuy}
+                disabled={checkingOut}
+                className="cursor-pointer rounded-full border border-white/12 px-3 py-2 text-[11px] font-medium text-mist-300 transition hover:border-brand-400 hover:text-white"
+              >
+                New Order
+              </button>
+            </div>
           ) : (
             <button
               type="button"
@@ -415,9 +588,21 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
     <UpiCheckoutModal
       session={upiSession}
       onClose={() => setUpiSession(null)}
-      onSuccess={(downloadUrl, utr) => {
-        setPurchasedUrl(downloadUrl);
-        setConfirmedUtr(utr);
+      onSubmitted={(order) => {
+        persistOrder(order);
+        setSubmittedOrder(order);
+      }}
+      onStatusUpdate={(order) => {
+        if (order.status === "rejected") {
+          persistOrder(null);
+          setSubmittedOrder(null);
+          setCheckoutError(
+            "Previous UPI Ref No could not be verified. Please double-check your Ref No.",
+          );
+          return;
+        }
+        persistOrder(order);
+        setSubmittedOrder(order);
       }}
     />
     </>

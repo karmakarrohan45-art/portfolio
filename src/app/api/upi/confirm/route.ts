@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const downloadToken = await confirmUpiOrderPayment({
+    const result = await confirmUpiOrderPayment({
       orderId,
       presetId: preset.id,
       utr,
@@ -59,9 +59,15 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({
-      verified: true,
+      submitted: true,
+      verified: result.status === "paid",
+      status: result.status,
+      orderId,
       utr,
-      downloadUrl: `/download/${downloadToken}`,
+      token: result.downloadToken,
+      statusUrl: `/order/${result.downloadToken}`,
+      downloadUrl:
+        result.status === "paid" ? `/download/${result.downloadToken}` : null,
     });
   } catch (error) {
     if (error instanceof UpiOrderError) {
