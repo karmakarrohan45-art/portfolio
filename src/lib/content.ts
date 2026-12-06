@@ -109,7 +109,7 @@ export const presets: EditingPreset[] = [
     resolution: "1920×1080",
     description:
       "Smokylens Transition made for Premiere Pro",
-    tags: ["Color Grading", "DaVinci Resolve", "LUTs"],
+    tags: ["Special Effects", "Transitions", "Premiere Pro"],
   },
   {
     id: "ghost-effect-transition",
