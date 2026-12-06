@@ -146,7 +146,7 @@ export const plugins: EditingPreset[] = [
     imageFit: "contain",
     autoPreviewDelayMs: 3000,
     resolution: "1920×1080",
-    description: "Auto-edit your reels in 5 mins",
+    description: "Auto-edit your reels and videos in 5 mins",
     tags: ["Premiere Pro", "Automation"],
   },
 ];

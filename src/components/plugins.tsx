@@ -8,7 +8,7 @@ export function Plugins() {
     <CatalogSection
       id="plugins"
       title="Plugins"
-      subtitle="Premiere Pro automation & MCP plugins · instant checkout via UPI"
+      subtitle="Premiere Pro automation & Kilo Code Automation Plugin · instant checkout via UPI"
       items={plugins}
       divider
     />
