@@ -132,7 +132,7 @@ export const presets: EditingPreset[] = [
 export const plugins: EditingPreset[] = [
   {
     id: "adobe-premiere-pro-mcp",
-    title: "Adobe Premiere Pro MCP",
+    title: "PRILO Auto AI Plugin",
     badge: "UPI Instant Pay",
     software: "Software - Premiere Pro",
     format: "GitHub · MCP Plugin",
