@@ -136,7 +136,7 @@ export const plugins: EditingPreset[] = [
     title: "PRILO Auto AI Plugin",
     badge: "UPI Instant Pay",
     software: "Software - Premiere Pro",
-    format: "GitHub · MCP Plugin",
+    format: "Use Kilocode Desktop App",
     price: "₹2,999",
     pricePaise: 299900,
     visual: "bundle",
