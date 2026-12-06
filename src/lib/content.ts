@@ -143,8 +143,7 @@ export const plugins: EditingPreset[] = [
     downloadLabel: "Download Plugin",
     autoPreviewDelayMs: 3000,
     resolution: "1920×1080",
-    description:
-      "AI-powered Model Context Protocol (MCP) plugin built for Adobe Premiere Pro.",
+    description: "Auto-edit your reels in 5 mins",
     tags: ["MCP Server", "Premiere Pro", "Automation"],
   },
 ];
