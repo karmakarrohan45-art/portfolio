@@ -147,7 +147,7 @@ export const plugins: EditingPreset[] = [
     autoPreviewDelayMs: 3000,
     resolution: "1920×1080",
     description: "Auto-edit your reels in 5 mins",
-    tags: ["MCP Server", "Premiere Pro", "Automation"],
+    tags: ["Premiere Pro", "Automation"],
   },
 ];
 
