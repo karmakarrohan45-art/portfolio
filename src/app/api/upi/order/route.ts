@@ -105,6 +105,8 @@ export async function POST(request: Request) {
       amountInr,
       priceLabel: preset.price ?? `₹${Math.round(preset.pricePaise / 100)}`,
       presetTitle: preset.title,
+      imageSrc: preset.imageSrc,
+      imageFit: preset.imageFit ?? "cover",
       upiUri: primary.upiUri,
       qrDataUrl: primary.qrDataUrl,
       upiOptions,

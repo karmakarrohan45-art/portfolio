@@ -26,6 +26,7 @@ export type EditingPreset = {
   shopifyHandles?: string[];
   shopifyVariantId?: string;
   imageSrc?: string;
+  imageFit?: "cover" | "contain";
   previewSrc?: string;
   autoPreviewDelayMs?: number;
   resolution?: string;
@@ -141,6 +142,8 @@ export const plugins: EditingPreset[] = [
     visual: "bundle",
     buyUrl: adobePremiereProMcpUrl,
     downloadLabel: "Download Plugin",
+    imageSrc: "/plugins/prilo-auto-ai.jpg",
+    imageFit: "contain",
     autoPreviewDelayMs: 3000,
     resolution: "1920×1080",
     description: "Auto-edit your reels in 5 mins",

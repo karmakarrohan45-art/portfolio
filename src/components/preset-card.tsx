@@ -322,6 +322,8 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
         amountInr?: string;
         priceLabel?: string;
         presetTitle?: string;
+        imageSrc?: string;
+        imageFit?: "cover" | "contain";
         upiUri?: string;
         qrDataUrl?: string;
         upiOptions?: UpiPaymentOption[];
@@ -351,6 +353,8 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
         amountInr: orderData.amountInr,
         priceLabel: orderData.priceLabel,
         presetTitle: orderData.presetTitle,
+        imageSrc: orderData.imageSrc ?? preset.imageSrc,
+        imageFit: orderData.imageFit ?? preset.imageFit,
         upiUri: orderData.upiUri,
         qrDataUrl: orderData.qrDataUrl,
         upiOptions: orderData.upiOptions,
@@ -360,7 +364,7 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
     } finally {
       setCheckingOut(false);
     }
-  }, [checkingOut, preset.id]);
+  }, [checkingOut, preset.id, preset.imageFit, preset.imageSrc]);
 
   const handleWatch = useCallback(() => {
     if (!preset.previewSrc || !onWatch) return;
@@ -396,7 +400,9 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
             ? `Watch ${preset.title}`
             : `Buy ${preset.title} via UPI`
         }
-        className={`card-surface relative block w-full cursor-pointer overflow-hidden text-left disabled:cursor-wait ${
+        className={`relative block w-full cursor-pointer overflow-hidden text-left disabled:cursor-wait ${
+          preset.imageFit === "contain" ? "bg-[#121216]" : "card-surface"
+        } ${
           featured ? "aspect-video md:aspect-auto md:min-h-72" : "aspect-video"
         }`}
       >
@@ -433,7 +439,11 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
             alt={preset.title}
             fill
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-            className={`pointer-events-none z-[2] object-cover transition-all duration-700 group-hover:scale-105 ${
+            className={`pointer-events-none z-[2] transition-all duration-700 ${
+              preset.imageFit === "contain"
+                ? "object-contain px-4 pt-9 pb-3 group-hover:scale-[1.03]"
+                : "object-cover group-hover:scale-105"
+            } ${
               showVideo ? "opacity-0" : "opacity-100"
             }`}
             onError={() => setImageFailed(true)}

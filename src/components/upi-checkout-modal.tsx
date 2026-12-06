@@ -18,6 +18,8 @@ export type UpiOrderSession = {
   amountInr: string;
   priceLabel: string;
   presetTitle: string;
+  imageSrc?: string;
+  imageFit?: "cover" | "contain";
   upiUri: string;
   qrDataUrl: string;
   upiOptions?: UpiPaymentOption[];
@@ -227,19 +229,36 @@ export function UpiCheckoutModal({
           &times;
         </button>
 
-        <p className="text-[11px] font-semibold tracking-[0.16em] text-aqua-300 uppercase">
-          UPI Instant Checkout
-        </p>
-        <h3 className="mt-1 font-display text-xl font-bold text-mist-50">
-          {session.presetTitle}
-        </h3>
-        <p className="mt-1 text-sm text-mist-400">
-          Amount:{" "}
-          <span className="font-semibold text-mist-100">
-            {session.priceLabel}
-          </span>{" "}
-          · Order <span className="font-mono text-xs">{session.orderId}</span>
-        </p>
+        <div className="flex items-center gap-4 pr-10">
+          {session.imageSrc ? (
+            <div className="size-20 shrink-0 overflow-hidden rounded-xl border border-white/12 bg-[#121216]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={session.imageSrc}
+                alt={session.presetTitle}
+                className={`size-full ${
+                  session.imageFit === "contain" ? "object-contain p-1.5" : "object-cover"
+                }`}
+              />
+            </div>
+          ) : null}
+
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-aqua-300 uppercase">
+              UPI Instant Checkout
+            </p>
+            <h3 className="mt-1 font-display text-lg leading-snug font-bold text-mist-50 sm:text-xl">
+              {session.presetTitle}
+            </h3>
+            <p className="mt-1 text-xs text-mist-400 sm:text-sm">
+              Amount:{" "}
+              <span className="font-semibold text-mist-100">
+                {session.priceLabel}
+              </span>{" "}
+              · Order <span className="font-mono text-xs">{session.orderId}</span>
+            </p>
+          </div>
+        </div>
 
         {submission ? (
           submission.status === "paid" && submission.downloadUrl ? (
