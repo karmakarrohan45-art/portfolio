@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import QRCode from "qrcode";
-import { presets, site } from "@/lib/content";
+import { findCatalogItem, site } from "@/lib/content";
 import { createOrderRecord } from "@/lib/db";
 
 type UpiOrderRequest = {
@@ -19,10 +19,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const preset = presets.find((item) => item.id === body.presetId);
+  const preset = findCatalogItem(body.presetId);
   if (!preset) {
     return NextResponse.json(
-      { error: "Unknown preset pack requested." },
+      { error: "Unknown item requested." },
       { status: 400 },
     );
   }

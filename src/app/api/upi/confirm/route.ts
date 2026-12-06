@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { presets } from "@/lib/content";
+import { findCatalogItem } from "@/lib/content";
 import { confirmUpiOrderPayment, UpiOrderError } from "@/lib/db";
 
 type ConfirmUpiBody = {
@@ -21,10 +21,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const preset = presets.find((item) => item.id === body.presetId);
+  const preset = findCatalogItem(body.presetId);
   if (!preset) {
     return NextResponse.json(
-      { error: "Unknown preset pack." },
+      { error: "Unknown item requested." },
       { status: 400 },
     );
   }

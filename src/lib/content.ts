@@ -21,6 +21,7 @@ export type EditingPreset = {
   pricePaise: number;
   visual?: "motion" | "color" | "bundle";
   buyUrl: string;
+  downloadLabel?: string;
   shopifyHandle?: string;
   shopifyHandles?: string[];
   shopifyVariantId?: string;
@@ -59,6 +60,9 @@ export const smokylensPresetDownloadUrl =
 
 export const ghostEffectPresetDownloadUrl =
   "https://drive.google.com/uc?export=download&id=1KKOG4kTPyXh4FqVgr6qokYFYoeCOOty9";
+
+export const adobePremiereProMcpUrl =
+  "https://github.com/karmakarrohan45-art/adobe-premiere-pro-mcp";
 
 export const navLinks = [
   { label: "Work", href: "#work" },
@@ -124,6 +128,33 @@ export const presets: EditingPreset[] = [
     tags: ["Special Effects", "Transitions", "Premiere Pro"],
   },
 ];
+
+export const plugins: EditingPreset[] = [
+  {
+    id: "adobe-premiere-pro-mcp",
+    title: "Adobe Premiere Pro MCP",
+    badge: "UPI Instant Pay",
+    software: "Software - Premiere Pro",
+    format: "GitHub · MCP Plugin",
+    price: "₹999",
+    pricePaise: 99900,
+    visual: "bundle",
+    buyUrl: adobePremiereProMcpUrl,
+    downloadLabel: "Download Plugin",
+    autoPreviewDelayMs: 3000,
+    resolution: "1920×1080",
+    description:
+      "AI-powered Model Context Protocol (MCP) plugin built for Adobe Premiere Pro.",
+    tags: ["MCP Server", "Premiere Pro", "Automation"],
+  },
+];
+
+export const catalogItems: EditingPreset[] = [...presets, ...plugins];
+
+export function findCatalogItem(id: string | undefined): EditingPreset | undefined {
+  if (!id) return undefined;
+  return catalogItems.find((item) => item.id === id);
+}
 
 export const videos: VideoProject[] = [
   {

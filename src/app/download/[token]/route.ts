@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { presets } from "@/lib/content";
+import { findCatalogItem } from "@/lib/content";
 import { consumeDownloadToken } from "@/lib/db";
 
 export async function GET(
@@ -30,10 +30,10 @@ export async function GET(
     return NextResponse.json({ error: message }, { status: 403 });
   }
 
-  const preset = presets.find((item) => item.id === order.presetId);
+  const preset = findCatalogItem(order.presetId);
   if (!preset) {
     return NextResponse.json(
-      { error: "Preset pack no longer available." },
+      { error: "Item no longer available." },
       { status: 404 },
     );
   }

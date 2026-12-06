@@ -525,7 +525,7 @@ export function PresetCard({ preset, featured = false, onWatch }: PresetCardProp
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-full bg-linear-to-br from-brand-500 to-aqua-400 px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
               >
-                Download Presets
+                {preset.downloadLabel ?? "Download Presets"}
                 <svg
                   viewBox="0 0 24 24"
                   className="size-3.5"
